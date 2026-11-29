@@ -9,7 +9,8 @@ import time
 import uuid
 from pathlib import Path
 
-STAGES = ["trend", "plan", "script", "cast", "images", "clips", "audio"]
+STAGES = ["trend", "plan", "script", "cast", "images", "clips",
+          "finish", "render", "audio"]
 WEB = {"project": None}      # set when the dashboard is on
 ACTIVE = {"project": None}   # the project being run (for event hooks)
 
@@ -66,6 +67,15 @@ def ask(title, summary, artifact=None, options="", kind="gate", prompt="> "):
                 (p.dir / "pending.json").unlink(missing_ok=True)
                 print(f"[dashboard] {r.get('text', '')!r}")
                 return str(r.get("text", "")).strip()
+            if r:
+                # An answer to a question that has already closed - a retake
+                # reopens the same gate with a new id, and so does every
+                # stage boundary. Dropping it in silence looks exactly like
+                # a dead button, so say so and clear it.
+                resp.unlink(missing_ok=True)
+                print(f"[dashboard] ignored {r.get('text', '')!r}: it "
+                      f"answered an earlier question. Answer the one shown "
+                      f"now (refresh the dashboard if it looks stale).")
         if terminal:
             try:
                 ready, _, _ = select.select([sys.stdin], [], [], 0.5)
@@ -163,7 +173,9 @@ class Project:
                       if self.state_file.exists() else {})
         for k, v in (("approved", {}), ("inputs", {}), ("keyframes", {}),
                      ("clips", {}), ("feedback_log", []), ("pending", {}),
-                     ("guidance", {}), ("current", {}), ("run", {})):
+                     ("guidance", {}), ("current", {}), ("run", {}),
+                     ("finished", {}), ("finished_marks", {}),
+                     ("composed", {}), ("composed_marks", {})):
             self.state.setdefault(k, v)
 
     # ---------- basics ----------
@@ -227,6 +239,15 @@ class Project:
             self.state["cast"] = {}             # and new characters
         if target == "audio":
             pass                                # sound only: keep the clips
+        elif target == "finish":
+            # The look is deterministic and costs no GPU: throw away the
+            # graded copies and keep every plate. This is the whole reason
+            # a re-grade is seconds rather than an hour.
+            self.state["finished_marks"].clear()
+            self.state["composed_marks"].clear()
+        elif target == "render":
+            # Only the overlays are stale; the graded plates stand.
+            self.state["composed_marks"].clear()
         elif target == "cast":
             # items = character names (empty = everyone): redo their
             # pictures and every keyframe/clip they appear in
@@ -262,9 +283,10 @@ class Project:
         clips = self.state["clips"]
         if shots is None:
             clips.clear()
+            self._drop_derived(None)
             return
         script = self.read_json("3_script.json", {"shots": []})["shots"]
-        dropping = False
+        dropping, gone = False, set()
         for s in script:                    # chained shots follow along
             if s["id"] in shots:
                 dropping = True
@@ -272,3 +294,20 @@ class Project:
                 dropping = False
             if dropping:
                 clips.pop(s["id"], None)
+                gone.add(s["id"])
+        self._drop_derived(gone)
+
+    def _drop_derived(self, shots):
+        """A plate that went away takes its graded and composited copies
+        with it. Nothing here ever touches state["clips"]: those layers
+        are cheap to rebuild and the plate is not."""
+        for key in ("finished", "finished_marks",
+                    "composed", "composed_marks"):
+            d = self.state.get(key)
+            if not isinstance(d, dict):
+                continue
+            if shots is None:
+                d.clear()
+            else:
+                for sid in shots:
+                    d.pop(sid, None)

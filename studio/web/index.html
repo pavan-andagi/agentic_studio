@@ -5,7 +5,36 @@
 <style>
 :root{--bg:#141413;--panel:#1c1b19;--panel2:#242320;--line:#3a3936;--tx:#ecebe4;--mut:#a3a199;--dim:#77756e;
 --ok:#1D9E75;--okbg:#10302A;--okt:#9FE1CB;--ag:#7F77DD;--agbg:#221F3A;--agt:#CECBF6;--am:#EF9F27;--ambg:#3A2A10;--amt:#FAC775;--mx:#D85A30;--mxbg:#3A1C10;--mxt:#F5C4B3}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+*{box-sizing:border-box}
+/* The base colour sits on <html> so the two backdrop layers below can
+   paint above it and still stay behind every panel. */
+html{background:var(--bg)}
+body{margin:0;background:transparent;color:var(--tx);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+/* ---- backdrop: three slow light pools and a little grain ------------
+   A control room that is watched for hours should stay dark and stay
+   still enough to read. The pools drift over minutes, not seconds, in
+   the colours the stages already use - violet for an agent at work,
+   amber for a question waiting, green for something approved - so the
+   room feels lit by the work rather than decorated. */
+body::before{content:'';position:fixed;inset:-25%;z-index:-2;pointer-events:none;
+ background:
+  radial-gradient(42vw 42vw at 18% 12%, rgba(127,119,221,.16), transparent 62%),
+  radial-gradient(38vw 38vw at 86% 30%, rgba(239,159,39,.10), transparent 60%),
+  radial-gradient(46vw 46vw at 62% 92%, rgba(29,158,117,.11), transparent 64%);
+ filter:blur(26px);animation:drift 96s ease-in-out infinite alternate}
+@keyframes drift{
+ 0%  {transform:translate3d(0,0,0) scale(1)}
+ 50% {transform:translate3d(2.5%,-2%,0) scale(1.07)}
+ 100%{transform:translate3d(-2%,2.5%,0) scale(1.03)}}
+/* Grain, at the threshold of visible. It stops the gradients banding on
+   a wide dark screen, which is the real job it is doing here. */
+body::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.05;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+ animation:grain 1.1s steps(3) infinite}
+@keyframes grain{0%{transform:translate(0,0)}33%{transform:translate(-3px,2px)}66%{transform:translate(2px,-3px)}100%{transform:translate(0,0)}}
+@media (prefers-reduced-motion:reduce){
+ body::before,body::after{animation:none}}
+
 header{display:flex;gap:14px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font-size:17px;margin:0;font-weight:600}
 select,button,textarea{font:inherit;color:var(--tx);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
@@ -16,6 +45,44 @@ button{cursor:pointer}button:hover{border-color:var(--mut)}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;padding:18px 20px;align-items:start}
 @media(max-width:1100px){main{grid-template-columns:1fr}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+/* Everything this stage has finished so far, kept in view. A clip that
+   vanishes the moment you approve it makes the stage feel like it is
+   losing your work. Video cannot go on the SVG board - an SVG <image>
+   will not play - so the clips live in their own strip under it. */
+.strip{display:flex;gap:10px;overflow-x:auto;padding:10px 2px 4px;margin-top:12px}
+/* Cost tab. The GPU is the only thing here that costs money by the
+   second, so it gets its own column and the idle figure sits next to
+   it rather than under it. */
+/* Start a run from the page. Only reachable when the dashboard is the
+   long-lived server rather than a thread inside a run. */
+.newp{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.newb{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(560px,100%)}
+.newb h3{margin:0 0 4px;font:600 15px system-ui;color:var(--tx)}
+.newb label{display:block;font-size:12px;color:var(--dim);margin:12px 0 4px}
+.newb input[type=text],.newb textarea,.newb select{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--tx);padding:8px 10px;font:13px/1.45 inherit}
+.newb textarea{min-height:120px;resize:vertical}
+.modes{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.modes button{font-size:12px}
+.modes button.on{background:var(--ag);border-color:var(--ag);color:#fff}
+.newerr{color:var(--am);font-size:12px;margin-top:10px;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;max-height:220px;overflow:auto}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 14px}
+.kpi{flex:1 1 130px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font:600 22px/1.15 system-ui;color:var(--tx);font-variant-numeric:tabular-nums}
+.kpi span{font-size:11px;color:var(--dim);letter-spacing:.02em}
+.kpi.warn b{color:var(--am)}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:12px}
+.bars .nm{color:var(--mut)}
+.bars .bx{background:var(--line);border-radius:4px;height:10px;overflow:hidden}
+.bars .bx i{display:block;height:100%;background:var(--ag)}
+.bars .vv{color:var(--dim);font-variant-numeric:tabular-nums}
+.stripc{flex:0 0 152px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px}
+.stripc.ok{border-color:var(--ok)}
+.stripc.now{border-color:var(--ag);box-shadow:0 0 0 1px var(--ag)}
+.striph{font-size:12px;color:var(--dim);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.striph b{color:var(--mut)}
+.stripc.ok .striph b{color:var(--okt)}
+.stripc video{width:100%;border-radius:6px;display:block;background:#000}
+.stript{font-size:12px;color:var(--dim);margin-top:2px}
 svg{width:100%;height:auto;display:block}
 /* ---- flow: crew stations on a rack, one travelling signal ---- */
 .node{cursor:pointer}
@@ -37,6 +104,64 @@ svg{width:100%;height:auto;display:block}
 /* What each crew member is thinking: their name while they doze, their
    name and the job in hand once they are awake. */
 .bb{fill:#1b1a18;stroke:#4a4844;stroke-width:1.2}
+/* ---- the entry column ------------------------------------------------
+   Where a run came in. Four ways to start, each wired to the stage it
+   lands on; the one this run used is lit, the rest sit back as a map of
+   what else was possible. */
+/* A stage this run was told not to reach. Still drawn: what was left
+   out is part of knowing what you have. */
+/* Filled in from what you supplied. Neither done nor waiting: it never
+   happened, and the board should not imply otherwise. */
+.node.skip .pan{fill:#1a1a1d;stroke:#4a4760;stroke-dasharray:5 4}
+.node.skip .t{fill:#7e7b92}
+.node.skip .s{fill:#625f73;font-style:italic}
+.node.skip{opacity:.72}
+.rep{max-height:64vh;overflow:auto;padding-right:6px}
+.rep h2{font-size:15px;margin:18px 0 6px}
+.rep h3{font-size:13px;margin:14px 0 4px;color:var(--dim)}
+.rep p{margin:6px 0;line-height:1.5}
+.rep ul{margin:6px 0 6px 18px}
+.cb{position:relative;margin:8px 0}
+.cb pre{white-space:pre-wrap;word-break:break-word;background:#141413;
+ border:1px solid #333;border-radius:8px;padding:10px 12px;margin:0;
+ font-size:12px;line-height:1.5}
+.cb .copy{position:absolute;top:6px;right:6px;font-size:11px;
+ padding:2px 8px}
+.gate{margin-top:16px;padding:12px;border:1px solid #4a4760;
+ border-radius:10px;background:#1a1a22}
+.chk{display:block;margin-top:8px;font-size:12px;color:var(--dim);
+ line-height:1.5}
+.chk input{margin-right:6px}
+.anlog{max-height:220px;overflow:auto;background:#141413;
+ border:1px solid #333;border-radius:8px;padding:8px;font-size:11px;
+ white-space:pre-wrap}
+.row2{display:flex;gap:12px}
+.row2>div{flex:1}
+.ppc{display:block;border-radius:8px;border:1px solid #3a3936;
+ cursor:crosshair;max-width:100%}
+.ppwrap .m{margin-top:6px}
+.node.cut{opacity:.32}
+.node.cut .bb{stroke-dasharray:4 4}
+.ent .eb{fill:#191816;stroke:#353431;stroke-width:1.1}
+.ent .eac{fill:#353431}
+.ent .ebt{font-size:12.5px;font-weight:600;fill:#86847b}
+.ent .ebs{font-size:10.5px;fill:#65635c}
+.ent .elink{fill:none;stroke:#353431;stroke-width:1.3;stroke-dasharray:3 4}
+.ent .edot{fill:#353431}
+.ent.on .eb{fill:#201D36;stroke:var(--ag);stroke-width:1.5}
+.ent.on .eac{fill:var(--ag)}
+.ent.on .ebt{fill:var(--agt)}
+.ent.on .ebs{fill:#9D98DC}
+.ent.on .elink{stroke:var(--ag);stroke-width:2;stroke-dasharray:none;
+ opacity:.85}
+.ent.on .edot{fill:var(--ag)}
+.ent.out.on .eb{fill:#10302A;stroke:var(--ok)}
+.ent.out.on .eac,.ent.out.on .edot{fill:var(--ok)}
+.ent.out.on .ebt{fill:var(--okt)}
+.ent.out.on .ebs{fill:#7FC4AC}
+.ent.out.on .elink{stroke:var(--ok)}
+.etag{font-size:9px;fill:var(--ag);letter-spacing:1.4px;text-transform:uppercase}
+.ehd{font-size:9.5px;fill:var(--dim);letter-spacing:1.6px;text-transform:uppercase}
 .done .bb{fill:#102c25;stroke:var(--ok)}
 .active .bb{fill:#1e1b36;stroke:var(--ag)}
 .review .bb{fill:#30240e;stroke:var(--am)}
@@ -226,7 +351,7 @@ button.mic:disabled,button.spk:disabled{opacity:.45;cursor:default}
 .vstat{font-size:12px;color:var(--amt)}.vopt{font-size:12px;color:var(--mut);display:flex;gap:5px;align-items:center}
 @keyframes blink{50%{opacity:.6}}
 </style></head><body>
-<header><h1>Agentic AI video studio</h1><select id="proj" title="Project"></select><span class="vsw"><button data-view="flow" id="vFlow" class="on">Flow</button><button data-view="comm" id="vComm">Communication</button></span><span id="chip" class="chip">loading…</span><span id="meta" style="color:var(--dim);font-size:12px"></span><label class="vopt" title="Chime and show a desktop notification when a stage needs you"><input type="checkbox" id="vAlert"> alert me when it needs me</label><label class="vopt" title="Read each new question aloud when it appears"><input type="checkbox" id="vAuto"> read new questions aloud</label></header>
+<header><h1>Agentic AI video studio</h1><select id="proj" title="Project"></select><button data-newopen="1" title="Start a new run from here">+ New run</button><span class="vsw"><button data-view="flow" id="vFlow" class="on">Flow</button><button data-view="comm" id="vComm">Communication</button></span><span id="chip" class="chip">loading…</span><span id="meta" style="color:var(--dim);font-size:12px"></span><label class="vopt" title="Chime and show a desktop notification when a stage needs you"><input type="checkbox" id="vAlert"> alert me when it needs me</label><label class="vopt" title="Read each new question aloud when it appears"><input type="checkbox" id="vAuto"> read new questions aloud</label></header>
 <main id="mainview">
  <section><div class="panel"><div id="flow"></div></div></section>
  <section class="panel"><div id="head"></div><div id="tabs" class="tabs"></div><div id="body"></div></section>
@@ -240,6 +365,7 @@ button.mic:disabled,button.spk:disabled{opacity:.45;cursor:default}
  </div>
  <div id="cdetail"></div>
 </div>
+<div id="modal"></div>
 <script>
 var KEY=(typeof location!=='undefined'&&new URLSearchParams(location.search).get('key'))||null;
 function q(p){return KEY?p+(p.indexOf('?')>=0?'&':'?')+'key='+encodeURIComponent(KEY):p}
@@ -249,6 +375,29 @@ function cut(s,n){s=String(s==null?'':s);return s.length>n?s.slice(0,n-1)+'…':
 function wrap(text,n,max){var w=String(text||'').split(/\s+/),lines=[],cur='';w.forEach(function(x){if((cur+' '+x).trim().length>n){lines.push(cur);cur=x}else cur=(cur+' '+x).trim()});if(cur)lines.push(cur);if(lines.length>max){lines=lines.slice(0,max);lines[max-1]=cut(lines[max-1]+'…',n)}return lines}
 function ago(s){s=Math.max(0,Math.round(s));return s<60?s+'s':s<3600?Math.floor(s/60)+'m '+(s%60)+'s':Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'}
 function clock(t){var d=new Date(t*1000);return d.toTimeString().slice(0,8)}
+/* Where a run may be told to end. Everything up to Clips makes the
+   video; the three stages after it are passes over a video that
+   already exists, and not every video wants them. */
+/* What you end up with, not which stage it stopped at.
+   Finish and Overlays only appear when a style is chosen: without one
+   there is no look to impose and nothing to draw, so offering them
+   would be offering two stages that change nothing. */
+function stopOptions(hasStyle){
+ var out=[['images','Pictures only - no video',
+   'The keyframes are generated and you pick them. Nothing is animated.'],
+  ['clips','Video generation',
+   'Animated and assembled. No look pass, no titles, no sound.']];
+ if(hasStyle){
+  out.push(['finish','Video with the style look',
+   'The style filters are imposed on the clips, then joined again.']);
+  out.push(['render','Video with the look and titles',
+   'Text drawn in code over the graded clips.']);
+ }
+ out.push(['audio','Video with audio tuning',
+  hasStyle?'Everything: look, titles, narration, music and ambience.'
+          :'Narration, music and ambience under the video. With no '
+           +'style chosen, the look and titles passes are skipped.']);
+ return out}
 var ST=[
  {id:'trend',n:'1 Trend identifier',s:'Claude + web search',desc:'Finds what is trending now and ranks ideas for your channel.'},
  {id:'plan',n:'2 Project planner',s:'Style, characters, beats',desc:'Writes the production plan and locks the look and characters.'},
@@ -256,12 +405,20 @@ var ST=[
  {id:'cast',n:'4 Cast',s:'One picture per character, place and prop',desc:'Makes a reference picture of every character, location and prop; you pick the one used all video long.'},
  {id:'images',n:'5 Image creation',s:'Z-Image / Qwen Edit',desc:'Generates keyframes (with the cast pictures for shots with characters); you pick the best option for each.'},
  {id:'clips',n:'6 Clips and editing',s:'LTX-2.5, 4K, assembly',desc:'Animates the keyframes, checks the clips, joins the final video.'},
- {id:'audio',n:'7 Audio',s:'Voice, music, ambience',desc:'Narration (Kokoro), music (ACE-Step) and ambience (LTX audio), mixed under the video.'},
+ {id:'finish',n:'7 Finish (look)',s:'Filters, deterministic',desc:'Imposes the final look on the generated clips in code - pixel, halftone, riso, VHS, grade. No model, no GPU: re-runs in seconds.'},
+ {id:'render',n:'8 Overlays',s:'Text drawn in code',desc:'Draws titles and captions in code and composites them over the graded clips. Never generated, so the type is always legible.'},
+ {id:'audio',n:'9 Audio',s:'Voice, music, ambience',desc:'Narration (Kokoro), music (ACE-Step) and ambience (LTX audio), mixed under the video.'},
  {id:'final',n:'Final video',s:'Edit notes, captions',desc:'The assembled video, editing suggestions and captions.'}];
 function stageName(id){var s=ST.filter(function(x){return x.id===id})[0];return s?s.n:(id||'')}
 function needed(d){var sc=d.files.script,out=[];if(!sc||!sc.shots)return out;sc.shots.forEach(function(s){if(s.start_from==='new_keyframe'&&s.start_image_prompt)out.push({key:s.id+'_start',shot:s});if(s.mode==='flf2v'&&s.end_image_prompt)out.push({key:s.id+'_end',shot:s})});return out}
+/* Marked approved by entry.prepare() because its output was supplied,
+   not because it ran. Calling that "Reviewed" is a lie the board used to
+   tell. */
+function skipped(d,id){
+ return ((d.state.entry||{}).skipped||[]).indexOf(id)>=0 && !(d.state.ran||{})[id]}
 function stageStatus(d,id){var ap=(d.state.approved||{}),c=d.state.current||{};
  if(id==='final')return ap.audio?'done':'pending';
+ if(skipped(d,id))return 'skip';
  if(ap[id])return 'done';
  if(c.stage===id){if(c.status==='waiting')return 'review';if(c.status==='working'||c.status==='master')return 'active'}
  return 'pending'}
@@ -272,6 +429,11 @@ function stageInfo(d,id){var f=d.files,sc=f.script;
  if(id==='images'){var n=needed(d);return n.length?Object.keys(d.keyframes).length+' of '+n.length+' keyframes picked':'Z-Image Turbo'}
  if(id==='clips')return sc&&sc.shots?Object.keys(d.clips).length+' of '+sc.shots.length+' clips approved':'LTX-2.5, 4K, assembly';
  if(id==='cast'){var cn=Object.keys(d.cast||{}),p=f.plan||{},pc=((p.characters||[]).length)+((p.locations||[]).length)+((p.props||[]).length);return pc?cn.length+' of '+pc+' references made':'One picture per character, place and prop'}
+ if(id==='finish'){var fi=Object.keys(d.finished||{});
+  return fi.length?fi.length+' clips graded':'Filters, deterministic'}
+ if(id==='render'){var co=Object.keys(d.composed||{}),sc2=d.files.script,
+  ov=sc2&&sc2.shots?sc2.shots.reduce(function(a,x){return a+((x.overlays||[]).length)},0):0;
+  return co.length?co.length+' clips, '+ov+' overlays':'Text drawn in code'}
  if(id==='audio'){var a=f.audio;return a?(a.layers.length?a.layers.join(', '):'no layers')+' mixed':'Voice, music, ambience'}
  return d.final.length?'Ready to watch':'Edit notes, captions'}
 function lastRewind(d){var r=d.events.filter(function(e){return e.kind==='rewind'}).pop();
@@ -601,6 +763,46 @@ function bubbleBoard(d,items,pend){
     +' &mdash; click one to open it, or click '+esc(open.label)+' again to close'
     :'Click a bubble to see its options')+'</div>'+card+'</div>'}
 
+/* Every option the Audio agent generated, not just the first one. The
+   gate offers Pick #1 and Pick #2, and until now only one preview was
+   ever shown - so you were choosing between things you could not
+   compare. The files are already on disk; this just renders them. */
+function audioOptions(d,n){
+ // Only on a gate that actually offers numbered picks. "Voice-over"
+ // is a different gate from "Voice options", and showing the casting
+ // previews under it gave four choices and no way to choose.
+ var p=d.pending;if(!p||!n||n<2)return '';
+ var m=/^(music|ambience|voice) options\b/i.exec(p.title||'');
+ if(!m)return '';
+ var layer=m[1].toLowerCase(),tag='preview_'+layer+'_';
+ var fs=(d.previews||[]).filter(function(f){return f.indexOf(tag)>=0}).sort();
+ if(fs.length<2)return '';
+ return '<div class="stript">'+fs.length+' options - listen to each, then pick below.</div><div class="strip">'
+  +fs.map(function(f,i){return '<div class="stripc"><div class="striph"><b>#'+(i+1)+'</b></div><video controls preload="metadata" src="'
+   +fileUrl(d.name,f)+'"></video></div>'}).join('')+'</div>'}
+
+/* The clips made so far, approved or still a draft take. Shown through
+   the whole Clips stage so the set builds up in front of you, exactly
+   like the option board does for cast and images. */
+function clipStrip(d){
+ var cur=(d.state.current||{}).stage,pn=d.pending&&d.pending.stage;
+ if(cur!=='clips'&&pn!=='clips')return '';
+ var sc=d.files.script;if(!sc||!sc.shots)return '';
+ var now=(d.pending&&/Clip (s\d+)/.exec(d.pending.title||''))||[];
+ var rows=sc.shots.map(function(x){
+  var ap=d.clips[x.id],tk=(d.takes[x.id]||[]),rel=ap||tk[tk.length-1];
+  if(!rel)return '';
+  var k=ap?' ok':(now[1]===x.id?' now':'');
+  return '<div class="stripc'+k+'"><div class="striph"><b>'+esc(x.id)
+   +'</b> '+(ap?'approved':(tk.length>1?'take '+tk.length:'draft'))
+   +'</div><video controls preload="metadata" src="'
+   +fileUrl(d.name,rel)+'"></video></div>'}).filter(Boolean);
+ if(!rows.length)return '';
+ var done=Object.keys(d.clips||{}).length;
+ return '<div class="stript">'+done+' of '+sc.shots.length
+  +' clips approved - everything made so far stays here.</div>'
+  +'<div class="strip">'+rows.join('')+'</div>'}
+
 /* ---- the live board ------------------------------------------------
    While an agent is still generating, everything it has made so far stays
    on the board and the board grows as each option lands. Nothing is
@@ -643,11 +845,55 @@ function bubble(bx,by,bw,title,sub,dream){
  if(sub)o+='<text class="bs" x="'+(bx+13)+'" y="'+(ty+18)+'">'+esc(sub)+'</text>';
  return o+'</g>'}
 
+/* Each way in, and the stage it lands on. entry.prepare() writes the
+   stage into state.entry.at, so this is a lookup, not a guess. */
+var ENTRY=[
+ {at:'trend', mode:'topic',   n:'Topic',       s:'a brief, nothing else'},
+ {at:'cast',  mode:'script',  n:'Script',      s:'your shot list'},
+ {at:'images',mode:'describe',n:'Description', s:'words, drawn here'},
+ {at:'images',mode:'swap',    n:'Character swap',
+  s:'a picture, one subject replaced'},
+ {at:'clips', mode:'swapvid', n:'Character swap',
+  s:'your clip, its motion kept'},
+ {at:'clips', mode:'image',   n:'Pictures',    s:'your own keyframes'}];
+/* Two ways in can land on the same stage - a description and a swap
+   both arrive at Image creation. Show the one this run used; otherwise
+   the first, as a sample of what that door is for. */
+function entryFor(id,mode){
+ var here=ENTRY.filter(function(x){return x.at===id});
+ if(!here.length)return null;
+ return here.filter(function(x){return x.mode===mode})[0]||here[0]}
+/* box: 150 wide, sitting in the margin to the left of the stations,
+   with a 3px accent on its leading edge and a wire into the rail. */
+function entryBox(y,h,e,on,tag,cls,slot){
+ var bh=42,by=y+(h-bh)/2,bx=-186,bw=150;
+ if(slot==='top')by-=27; else if(slot==='bottom')by+=27;
+ var mid=by+bh/2;
+ return'<g class="ent'+(on?' on':'')+(cls?' '+cls:'')+'">'
+  +'<path class="elink" d="M'+(bx+bw)+' '+mid+'H34"/>'
+  +'<circle class="edot" cx="30" cy="'+mid+'" r="3"/>'
+  +'<rect class="eb" x="'+bx+'" y="'+by+'" width="'+bw+'" height="'+bh
+   +'" rx="10"/>'
+  +'<rect class="eac" x="'+bx+'" y="'+(by+9)+'" width="3" height="'+(bh-18)
+   +'" rx="1.5"/>'
+  +'<text class="ebt" x="'+(bx+14)+'" y="'+(by+19)+'">'+esc(e.n)+'</text>'
+  +'<text class="ebs" x="'+(bx+14)+'" y="'+(by+34)+'">'+esc(e.s)+'</text>'
+  // Stacked boxes: the lower one puts its tag underneath, or the two
+  // labels sit on the same few pixels.
+  +(on&&tag?'<text class="etag" x="'+(bx+bw)+'" y="'
+    +(slot==='bottom'?by+bh+11:by-6)
+    +'" text-anchor="end">'+esc(tag)+'</text>':'')
+  +'</g>'}
 function renderFlow(d,sel){
  var NS=ST.filter(function(s){return s.id!=='final'}).length,H=86,out=[],
      cur=d.state.current||{},live=cur.stage,pend=d.pending,
+     ent=d.state.entry||{},entAt=ent.at||'trend',
+     stop=d.state.stop_after||'',
+     stopAt=stop?ST.map(function(x){return x.id}).indexOf(stop):-1,
      Y=function(i){return 56+i*120};
- out.push('<svg viewBox="0 0 900 '+(Y(NS)+96)+'" role="img"><defs>'
+ // The margin to the left of x=0 is where the entry column lives, so
+ // every existing coordinate stays exactly where it was.
+ out.push('<svg viewBox="-206 0 1106 '+(Y(NS)+96)+'" role="img"><defs>'
   +'<linearGradient id="gShell" x1="0" y1="0" x2="0" y2="1">'
   +'<stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f4f2ee"/>'
   +'<stop offset="1" stop-color="#d7d4cd"/></linearGradient>'
@@ -669,7 +915,8 @@ function renderFlow(d,sel){
  // the command spine: every review joins it, it runs up to the showrunner
  out.push('<path class="spine" d="M612 '+(Y(NS-1)+H/2)+'V116H648"/>');
  var hand=['1_trend_chosen.json','2_plan.json','3_script.json','cast/',
-           'keyframes/','clips/ and final/','audio/ and final/'];
+           'keyframes/','clips/','finished/','composed/ and final/',
+           'audio/ and final/'];
  for(var i=0;i<NS;i++){
   var y=Y(i),ny=Y(i+1),mid=y+H/2,id=ST[i].id,st=stageStatus(d,id);
   // station -> inspector -> showrunner, then down to the next station
@@ -693,17 +940,30 @@ function renderFlow(d,sel){
   // Only whoever is working stays awake. Finished crew doze like the
   // ones who have not started; the bubble colour still says approved.
   var asleep=st!=='active';
+  if(stopAt>=0&&i>stopAt)st+=' cut';
+  var isSkip=st.indexOf('skip')===0;
+  if(isSkip)sub='supplied, so this did not run';
+  var showSub=(!asleep)||isSkip;
+  var ein=entryFor(s.id,ent.mode),
+      eout=(stopAt===i&&stopAt<NS-1),
+      slot=(ein&&eout)?'top':'';
+  if(ein)out.push(entryBox(y,H,ein,entAt===s.id,'this run','',slot));
+  if(eout)out.push(entryBox(y,H,{n:'Run ends here',
+    s:'nothing after this runs'},true,'exit','out',
+    (ein&&eout)?'bottom':''));
   out.push('<g class="node '+st+(asleep?' asleep':'')+(sel===s.id?' sel':'')
    +'" data-stage="'+s.id+'">'
    +hit(34,y-6,318,H+12)+(sel===s.id?halo(66,y+40):'')
    +robot(s.id,40,y+10,.92)
-   +bubble(108,y+(asleep?27:19),228,s.n,asleep?null:cut(sub,31),asleep)
+   +bubble(108,y+(showSub?19:27),228,s.n,showSub?cut(sub,31):null,asleep)
    +(rc?'<text class="badge" x="344" y="'+(y+14)+'" text-anchor="end">redone x'+rc+'</text>':'')
    +'</g>');
   // The inspector is awake only while a question is actually open, and
   // says which of the three states this review is in.
-  var rs=st==='review'?'review':(st==='done'?'done':'pending'),rz=rs!=='review',
-      rn={done:'Reviewed',review:'Reviewing',pending:'To be reviewed'}[rs];
+  var rs=st==='review'?'review':(st==='done'?'done':(st==='skip'?'skip':'pending')),
+      rz=rs!=='review',
+      rn={done:'Reviewed',review:'Reviewing',pending:'To be reviewed',
+          skip:'Nothing to review'}[rs];
   out.push('<g class="node '+rs+(rz?' asleep':'')+'" data-stage="'+s.id
    +'" data-tab="feedback">'
    +hit(386,y-6,206,H+12)+inspector(392,y+16,!rz,1.3)
@@ -719,7 +979,13 @@ function renderFlow(d,sel){
   +ml.map(function(l,i){return'<text class="s" x="640" y="'+(166+i*18)+'">'+esc(l)+'</text>'}).join('')
   +'</g>');
 
+ out.push('<text class="ehd" x="-186" y="30">Starts from</text>');
+
  var fs=stageStatus(d,'final'),fy=Y(NS),fz=true;   // the reel never works
+ // The way out. One box, lit once there is actually a file.
+ out.push(entryBox(fy-6,80,{n:'Final video',
+   s:(d.final&&d.final.length)?'ready to download':'when every stage is done'},
+   !!(d.final&&d.final.length),'delivered','out'));
  out.push('<g class="node '+fs+' asleep'+(sel==='final'?' sel':'')
   +'" data-stage="final">'
   +hit(34,fy-6,318,80)+(sel==='final'?halo(66,fy+32):'')
@@ -731,17 +997,26 @@ function renderHead(d,sel){var s=ST.filter(function(x){return x.id===sel})[0]||S
  var lab={done:'Approved',active:'Working',review:'Waiting for your review',pending:'Not reached yet'}[st];
  return'<h2>'+esc(s.n)+' <span class="pill">'+lab+'</span></h2><div class="m">'+esc(s.desc)+'</div>'}
 function renderTabs(tab){var wait=data&&data.pending;
- return[['review',(wait?'\u25CF ':'')+'Review'],['output','Output'],['master','Master decision'],['feedback','Feedback'],['timeline','Timeline'],['console','Console']].map(function(t){return'<button data-tab="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'<button data-follow="1" title="Follow the live stage">Follow live</button>'}
+ return[['review',(wait?'\u25CF ':'')+'Review'],['output','Output'],['master','Master decision'],['feedback','Feedback'],['timeline','Timeline'],['cost','Cost'],['console','Console']].map(function(t){return'<button data-tab="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'<button data-follow="1" title="Follow the live stage">Follow live</button>'}
 function previewHtml(d,rel){if(!rel)return'';var u=fileUrl(d.name,rel),x=rel.toLowerCase();
  if(/\.(png|jpg|jpeg|webp)$/.test(x))return'<a href="'+u+'" target="_blank"><img class="pv" src="'+u+'"></a>';
  if(/\.(mp4|webm|mov)$/.test(x))return'<video class="pv" controls preload="metadata" src="'+u+'"></video>';return''}
 function renderReview(d){var p=d.pending,h=headline(d);
  // a new question clears whichever bubble you had open
  if(bubFor!==(p&&p.id)){bubFor=p&&p.id;bubPick=null;bubManual=false}
- if(!p){var lb=liveBoard(d),extra=h.k==='stopped'?'<div class="hint">Resume it with:  python -m studio.main resume '+esc(d.name)+'</div>'
+ if(!p){var lb=liveBoard(d),extra=h.k==='stopped'?'<div class="gate">'
+   +'<div class="m">This one stopped where you told it to. Carrying on '
+   +'picks up at the first stage that has not been approved.</div>'
+   +(resuming===d.name?'<div style="margin-top:10px">'
+     +'<button class="ok" disabled>Starting …</button></div>'
+    :'<div style="margin-top:10px">'
+     +'<button class="ok" data-resume="'+esc(d.name)+'">Carry on'
+     +'</button></div>')
+   +(resumeErr?'<div class="m bad">'+esc(resumeErr)+'</div>':'')
+   +'</div>'
    :(lb?'<div class="hint">Everything this agent has made so far stays here. Picking opens once it has finished the whole set.</div>'
       :'<div class="hint">When a stage is ready, your review appears here. You can also answer in the terminal.</div>');
-  return'<div class="card"><div class="ct">'+esc(h.t)+'</div>'+lb+extra+'</div>'}
+  return'<div class="card"><div class="ct">'+esc(h.t)+'</div>'+lb+extra+'</div>'+clipStrip(d)}
  var o=p.options||'',m=o.match(/1-(\d+)/),n=m?+m[1]:0,retake=/\[t\]|\bt for\b|\bt = /.test(o),skip=/\bs = /.test(o),btn=[];
  if(p.kind!=='text'&&n===0)btn.push('<button class="ok" data-ans="a">Approve</button>');
  // Cast and Images put their options on the bubble board, where you can
@@ -765,7 +1040,7 @@ function renderReview(d){var p=d.pending,h=headline(d);
  return'<div class="card amber"><div class="ct">Waiting for you: '+esc(p.title)+'</div><div class="sum">'+esc(p.summary)+'</div>'+
   (board||previewHtml(d,p.artifact))+
   '<div class="quick">'+btn.join('')+'</div><textarea id="ans" placeholder="Type your feedback here (or a file path for your own image or clip)"></textarea>'+
-  '<div class="row2"><button class="go" data-send="feedback">'+label+'</button>'+(p.kind==='text'?'':'<button data-send="raw">Send exactly as typed</button>')+'</div>'+voiceBar()+'<div class="hint">'+esc(o)+'</div></div>'}
+  '<div class="row2"><button class="go" data-send="feedback">'+label+'</button>'+(p.kind==='text'?'':'<button data-send="raw">Send exactly as typed</button>')+'</div>'+voiceBar()+'<div class="hint">'+esc(o)+'</div></div>'+audioOptions(d,n)+clipStrip(d)}
 function empty(t){return'<div class="empty">'+esc(t)+'</div>'}
 function pills(a){return a.filter(Boolean).map(function(x){return'<span class="pill">'+esc(x)+'</span>'}).join('')}
 function outTrend(d){var t=d.files.trends;if(!t)return empty('The trend agent has not produced ideas yet.');var ch=d.files.chosen&&d.files.chosen.title;
@@ -793,6 +1068,16 @@ function outImages(d){var n=needed(d);if(!n.length)return empty('No keyframes ar
 function outClips(d){var s=d.files.script;if(!s)return empty('No shots yet.');
  return s.shots.map(function(x){var ap=d.clips[x.id],tk=(d.takes[x.id]||[]),rel=ap||tk[tk.length-1];
   return'<div class="item'+(ap?' chosen':'')+'"><b>'+esc(x.id)+'</b>'+pills([x.mode,x.duration+' s',ap?'approved':(rel?'draft take':'not generated')])+'<div class="m">'+esc(x.beat)+'</div>'+(rel?'<video class="pv" controls preload="metadata" src="'+fileUrl(d.name,rel)+'"></video>':'')+'</div>'}).join('')}
+function outFinish(d){var fin=d.finished||{},ks=Object.keys(fin).sort();
+ if(!ks.length)return empty('Nothing graded yet. The Finish stage runs after the clips are approved.');
+ return ks.map(function(k){return'<div class="item chosen"><b>'+esc(k)+'</b>'+pills(['graded'])+'<video class="pv" controls preload="metadata" src="'+fileUrl(d.name,fin[k])+'"></video><div class="m">'+esc(fin[k])+'</div></div>'}).join('')}
+function outRender(d){var cm=d.composed||{},ks=Object.keys(cm).sort(),sc=d.files.script;
+ if(!ks.length)return empty('Nothing composited yet. The Overlays stage runs after Finish.');
+ var by={};if(sc&&sc.shots)sc.shots.forEach(function(x){by[x.id]=x.overlays||[]});
+ return ks.map(function(k){var ov=by[k]||[];
+  return'<div class="item chosen"><b>'+esc(k)+'</b>'+pills([ov.length?ov.length+' overlay'+(ov.length>1?'s':''):'no overlay'])
+  +ov.map(function(o){return'<div class="m">'+esc(o.type||'caption')+' ['+(o.in||0)+'-'+(o.out||0)+'s] \u201c'+esc(o.text||'')+'\u201d</div>'}).join('')
+  +'<video class="pv" controls preload="metadata" src="'+fileUrl(d.name,cm[k])+'"></video></div>'}).join('')}
 function outFinal(d){var n=d.files.edit_notes,sc=d.files.script,h='';
  h+=d.final.length?d.final.map(function(f){return'<video class="pv" style="max-height:420px" controls preload="metadata" src="'+fileUrl(d.name,f)+'"></video>'}).join(''):empty('The final video is not ready yet.');
  if(n){h+='<h3>Editing suggestions</h3><table>'+(n.edits||[]).map(function(e){return'<tr><td><b>'+esc(e.shot)+'</b></td><td>'+esc(e.suggestion)+'</td></tr>'}).join('')+'</table><p class="m"><b>Music:</b> '+esc(n.music)+'<br><b>Grade:</b> '+esc(n.grade)+'<br><b>Cover frame:</b> '+esc(n.cover_frame)+'</p>'+((n.your_notes||[]).length?'<p class="m"><b>Your notes:</b> '+esc(n.your_notes.join('; '))+'</p>':'')}
@@ -826,7 +1111,7 @@ function outCast(d){var subs=castSubjects(d),c=d.cast||{};
  return html}
 function castKey(name){return 'cast_'+String(name).toLowerCase()
  .replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')}
-function renderOutput(d,id){return({trend:outTrend,plan:outPlan,script:outScript,cast:outCast,images:outImages,clips:outClips,audio:outAudio,final:outFinal}[id]||outTrend)(d)}
+function renderOutput(d,id){return({trend:outTrend,plan:outPlan,script:outScript,cast:outCast,images:outImages,clips:outClips,finish:outFinish,render:outRender,audio:outAudio,final:outFinal}[id]||outTrend)(d)}
 function renderMaster(d,id){var m=d.masters[id];if(id==='final')m=d.masters.audio;
  if(!m)return empty('No Master decision for this stage yet. The Master agent only acts when you give feedback at a review.');
  return'<div class="vbar" style="margin:0 0 8px"><button class="spk" data-speak="master" data-stage-id="'+esc(id)+'">🔊 Listen to this decision</button></div>'+renderMasterTable(m)}
@@ -836,16 +1121,358 @@ function renderMasterTable(m){
 var allFb=false;
 function renderFeedback(d,id){var l=(d.state.feedback_log||[]).filter(function(e){return allFb||e.stage===id||(id==='final'&&e.stage==='audio')});
  return'<label class="m"><input type="checkbox" data-allfb="1"'+(allFb?' checked':'')+'> show all stages</label>'+(l.length?l.map(function(e){return'<div class="ev"><span class="m">'+esc(e.time)+'</span><span class="tag '+(e.source==='master'?'master_decision':'human_feedback')+'">'+esc(e.source)+'</span><span>'+esc(e.stage)+': '+esc(e.text)+'</span></div>'}).join(''):empty('No feedback recorded for this stage yet.'))}
+function hms(s){s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60);
+ return h?h+'h '+('0'+m).slice(-2)+'m':(m?m+'m '+('0'+(s%60)).slice(-2)+'s':s+'s')}
+var NEW=null;   // null = closed, otherwise the form's current state
+/* Grouped by what you get out, not by what you put in: somebody who
+   wants a picture should not have to read five video modes first. */
+var MODES=[
+ ['describe','Describe a picture',
+  'the studio draws it, then animates it','img'],
+ ['swap','Character swap: Image',
+  'one subject in your picture, replaced','img'],
+ ['promptimg','Prompt from a picture',
+  'read a picture and write the prompts to make one like it','img'],
+ ['topic','Topic','a brief; the studio writes everything','vid'],
+ ['script','Script','your shot list, keyframes generated','vid'],
+ ['frames','Script + pictures','your shot list and your keyframes','vid'],
+ ['image','One picture','animate a single image','vid'],
+ ['swapvid','Character swap: Video',
+  'your clip, one character replaced, motion kept','vid'],
+ ['promptvid','Prompt from a video',
+  'read a clip and write the shot list and prompts to rebuild it','vid']];
+/* Size, length and frame rate, per run.
+   They were fixed in config.yaml, which made "draft it small, then make
+   the keeper properly" a file edit and a restart. The presets are the
+   ones that matter - a draft back in minutes, and the real thing - with
+   the exact numbers there for anyone who wants them. */
+var PSIZES=[['','As configured'],
+ ['1920x1088','Wide - 1920x1088 (16:9)'],
+ ['2048x880', 'Ultra wide - 2048x880 (21:9)'],
+ ['1472x1472','Square - 1472x1472'],
+ ['1056x1920','Tall - 1056x1920 (9:16)'],
+ ['1344x1792','Portrait - 1344x1792 (3:4)']];
+var SIZES=[['','As configured'],
+           ['480x864','Draft - 480x864, fastest'],
+           ['576x1024','Medium - 576x1024'],
+           ['704x1280','Full - 704x1280, slowest'],
+           ['864x480','Landscape draft - 864x480'],
+           ['1280x704','Landscape full - 1280x704']];
+var CATS=[['img','Pictures'],['vid','Video']];
+function catOf(mode){
+ var r=MODES.filter(function(x){return x[0]===mode})[0];
+ return r?r[3]:'vid'}
+
+function sizeBlock(stillOnly){
+ // Pictures and video are sized separately - the keyframe is normally
+ // made larger than the clip - so a run that makes only pictures gets
+ // the picture sizes and nothing about frame rate.
+ var d=NEW.dflt||{},vs=d.video_size||[],is=d.image_size||[],
+     pnow=NEW.image_size||(is.length?is[0]+'x'+is[1]:'as configured'),
+     vnow=NEW.size||(vs.length?vs[0]+'x'+vs[1]:'as configured'),
+     secs=NEW.seconds||d.max_clip_seconds||'',
+     fps=NEW.fps||d.fps||'',
+     // A swap follows the clip it is given: Wan consumes it frame by
+     // frame, so a rate chosen here would only play it slow.
+     swap=NEW.mode==='swapvid';
+ if(!NEW.adv)
+  return '<label>Settings</label><div class="m">'
+   +(stillOnly?esc(pnow)
+     :esc(pnow)+' pictures, '+esc(vnow)+' video, '
+      +(swap?'frame rate from your clip':esc(String(fps))+'fps')
+      +', up to '+esc(String(secs))+'s a shot')
+   +' \u00b7 <a href="#" data-adv="1">change</a></div>';
+ var out='<label>Picture size</label><select id="is">'
+  +PSIZES.map(function(x){return '<option value="'+x[0]+'"'
+    +(NEW.image_size===x[0]?' selected':'')+'>'+esc(x[1])
+    +'</option>'}).join('')+'</select>';
+ if(stillOnly)
+  return out+'<div class="hint">Z-Image is trained around one '
+   +'megapixel. Much larger and it loses coherence; much smaller and '
+   +'it loses detail. Both numbers must be multiples of 16.</div>';
+ return out
+  +'<label>Video size</label><select id="sz">'
+  +SIZES.map(function(x){return '<option value="'+x[0]+'"'
+    +(NEW.size===x[0]?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')
+  +'</select>'
+  +'<div class="row2">'
+   +'<div><label>Seconds a shot</label><input type="number" id="se" '
+   +'min="1" max="30" value="'+esc(String(secs))+'"></div>'
+   +'<div><label>Frames per second</label>'
+   +(swap
+     ?'<input type="text" value="from your clip" disabled>'
+     :'<input type="number" id="fp" min="8" max="60" value="'
+      +esc(String(fps))+'">')
+   +'</div></div>'
+  +(swap?'<div class="hint">The frame rate comes from the clip you '
+    +'supplied, so the motion keeps its real speed.</div>':'')
+  +'<div class="hint">Cost scales with frames x pixels. A swap at '
+  +'480x864 / 16fps / 5s takes a few minutes; 704x1280 / 24fps / 8s '
+  +'takes roughly ten times as long. Video sizes must be multiples '
+  +'of 32.</div>';
+}
+/* Reading a reference and writing prompts for it.
+   Deliberately short: a file, and optionally what you would rather
+   make. Everything else - size, style, where to stop - belongs to a
+   run, and this is not one. */
+function analyseForm(kind,m){
+ var head=modeRow(m),word=(kind==='video')?'video':'picture';
+ if(NEW.verdict)
+  return '<div class="newp" data-newbg="1"><div class="newb">'
+   +'<h3>The showrunner on '+esc(NEW.name)+'</h3>'
+   +'<pre class="anlog">'+esc(NEW.verdict)+'</pre>'
+   +(NEW.ready
+     ? '<div class="gate">'
+       +'<div class="m">The project is written and waiting'
+       +(NEW.at?' at <b>'+esc(String(NEW.at).toUpperCase())+'</b>':'')
+       +'. Nothing has run yet, and nothing costs anything until you '
+       +'start it.</div>'
+       +(NEW.err?'<div class="m bad">'+esc(NEW.err)+'</div>':'')
+       +'<div style="margin-top:10px">'
+       +(NEW.starting
+         ? '<button class="ok" disabled>Starting …</button>'
+         : '<button class="ok" data-go="1">Start the run</button>')
+       +' <button data-newclose="1">Not yet</button></div></div>'
+     : '<div class="m" style="margin-top:10px">Nothing was created. '
+       +'The report is still in '+esc(NEW.name)+'/analysis.md.</div>'
+       +'<div style="margin-top:14px">'
+       +'<button data-newclose="1">Close</button></div>')
+   +'</div></div>';
+ if(NEW.sending)
+  return '<div class="newp" data-newbg="1"><div class="newb">'
+   +'<h3>The showrunner is reading it</h3>'
+   +'<div class="m">It checks the evidence is enough, decides which '
+   +'stage the work actually starts at, and says what is likely to go '
+   +'wrong.</div>'
+   +'<pre class="anlog">'+esc(NEW.log||'')+'</pre>'
+   +'<div style="margin-top:12px"><button data-newclose="1">Close</button>'
+   +'</div></div></div>';
+ if(NEW.report!==undefined&&NEW.report!==null)
+  return '<div class="newp" data-newbg="1"><div class="newb">'
+   +'<h3>'+esc(NEW.name)+'</h3>'+mdHtml(NEW.report)
+   +(kind==='video'
+     ? '<div class="gate">'
+       +'<div class="m">Nothing has been built. To go further, the '
+       +'showrunner reviews this and decides where a run would start.'
+       +'</div>'
+       +'<label class="chk"><input type="checkbox" id="uf"'
+       +(NEW.useFrames?' checked':'')+'> Use the reference frames as '
+       +'keyframes - copies the original\'s framing instead of '
+       +'reinterpreting it</label>'
+       +'<div style="margin-top:10px">'
+       +'<button class="ok" data-propose="1">Send to the showrunner'
+       +'</button> <button data-newclose="1">Not now</button></div></div>'
+     : '<div style="margin-top:14px">'
+       +'<button data-newclose="1">Close</button></div>')
+   +'</div></div>';
+ if(NEW.busy)
+  return '<div class="newp" data-newbg="1"><div class="newb">'
+   +'<h3>Reading '+esc(kind==='video'?'the clip':'the picture')+'</h3>'
+   +'<div class="m">'+esc(NEW.note||'working ...')+'</div>'
+   +'<pre class="anlog">'+esc(NEW.log||'')+'</pre>'
+   +'<div style="margin-top:12px"><button data-newclose="1">Close</button>'
+   +'<span class="m" style="margin-left:10px">It keeps going if you '
+   +'close this.</span></div></div></div>';
+ return '<div class="newp" data-newbg="1"><div class="newb">'
+  +'<h3>Prompt from a '+esc(word)+'</h3>'
+  +'<div class="m">It reads the '+esc(word)+' and writes the prompts to '
+  +'make one like it with this studio - and says what the studio has '
+  +'not got.</div>'
+  +head
+  +'<label>Name for this</label><input type="text" id="nm" value="'
+  +esc(NEW.name)+'" placeholder="letters, digits, - and _">'
+  +'<label>The '+esc(word)+'</label>'
+  +'<input type="file" id="fs" accept="'+(kind==='video'?'video/*'
+    :'image/*')+'">'
+  +'<div class="m">'+(NEW.files.length?esc(NEW.files[0].name):'none yet')
+  +'</div>'
+  +'<label>What you would rather make (optional)</label>'
+  +'<textarea id="bf" placeholder="leave blank to recreate this one; or '
+  +'say what to make instead, keeping the same craft">'+esc(NEW.brief)
+  +'</textarea>'
+  +(NEW.err?'<div class="err">'+esc(NEW.err)+'</div>':'')
+  +'<div style="margin-top:14px"><button class="ok" data-start="1">'
+  +(NEW.busy?'Reading ...':'Read it')+'</button> '
+  +'<button data-newclose="1">Cancel</button></div></div></div>'}
+
+function modeRow(m){
+ return '<div class="row2">'
+  +'<div><label>What are you making</label><select id="cat">'
+   +CATS.map(function(c){return '<option value="'+c[0]+'"'
+    +(catOf(m)===c[0]?' selected':'')+'>'+esc(c[1])+'</option>'}).join('')
+   +'</select></div>'
+  +'<div><label>How you are starting</label><select id="md">'
+   +MODES.filter(function(x){return x[3]===catOf(m)})
+    .map(function(x){return '<option value="'+x[0]+'"'
+     +(x[0]===m?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')
+   +'</select></div></div>'}
+
+/* Just enough Markdown for these reports: headings, bold, lists and
+   fenced blocks. The fenced blocks are the point - they are the
+   prompts, so each gets a Copy button. */
+function mdHtml(md){
+ var out=[],lines=String(md||'').split('\n'),i=0,fence=null;
+ var flushP=function(){};
+ while(i<lines.length){
+  var ln=lines[i];
+  if(/^```/.test(ln)){
+   if(fence===null){fence=[]}
+   else{out.push('<div class="cb"><button class="copy" data-copy="'
+     +encodeURIComponent(fence.join('\n'))+'">Copy</button><pre>'
+     +esc(fence.join('\n'))+'</pre></div>');fence=null}
+   i++;continue}
+  if(fence!==null){fence.push(ln);i++;continue}
+  var h=/^(#{1,4})\s+(.*)$/.exec(ln);
+  if(h){out.push('<h'+(h[1].length+1)+'>'+inl(h[2])+'</h'
+    +(h[1].length+1)+'>');i++;continue}
+  if(/^-\s+/.test(ln)){
+   var items=[];
+   while(i<lines.length&&/^-\s+/.test(lines[i])){
+    items.push('<li>'+inl(lines[i].replace(/^-\s+/,''))+'</li>');i++}
+   out.push('<ul>'+items.join('')+'</ul>');continue}
+  if(ln.trim()){out.push('<p>'+inl(ln)+'</p>')}
+  i++}
+ return '<div class="rep">'+out.join('')+'</div>'}
+function inl(t){
+ return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+              .replace(/_(.+?)_/g,'<i>$1</i>')
+              .replace(/`(.+?)`/g,'<code>$1</code>')}
+
+function renderNew(){if(!NEW)return '';
+ // Picking a mode changes what the obvious stop point is: somebody who
+ // described a picture most likely wants the picture.
+ if(NEW.mode!==NEW._lastMode){
+  NEW.until=(NEW.mode==='describe'||NEW.mode==='swap')?'images'
+   :(NEW.mode==='swapvid'?'clips':'audio');
+  NEW._lastMode=NEW.mode}
+ var m=NEW.mode,needsScript=(m==='script'||m==='frames'),
+     isVid=(m==='swapvid'),isSwap=(m==='swap'||isVid),
+     // Reading something and writing prompts for it is not a run: no
+     // stages, no style, no stop point. Only an upload and a question.
+     anKind=(m==='promptimg'?'image':(m==='promptvid'?'video':'')),
+     isAn=!!anKind,
+     needsPics=(m==='frames'||m==='image'||isSwap),
+     needsLook=(m==='describe'),
+     // Nothing is animated, so there is nothing to say about movement.
+     stillOnly=(NEW.until==='images'),
+     stops=stopOptions(!!NEW.style),
+     stopIds=stops.map(function(x){return x[0]});
+ // Clearing the style after picking "with the look" would leave the
+ // dropdown on an option that no longer exists.
+ if(stopIds.indexOf(NEW.until)<0)NEW.until='audio';
+ /* A swap is read picture-first: this is the image, this is who goes in
+    it, and only then the sentence saying who comes out. Everywhere else
+    the uploads are an afterthought and stay at the bottom. */
+ var pics=(needsPics?'<label>'
+   +(isVid?'The video':(isSwap?'The picture to change'
+     :(m==='image'?'Picture':'Keyframes')))
+   +'</label>'
+  +'<input type="file" id="fs" accept="'+(isVid?'video/*':'image/*')+'"'
+  +(m==='image'||isSwap?'':' multiple')+'>'
+  +'<div class="m">'+(NEW.files.length?NEW.files.length+' selected: '
+   +esc(NEW.files.map(function(f){return f.name}).join(', ')):'none yet')
+  +'</div>':'')
+ +(isVid?'<div class="ppwrap" style="display:none">'
+  +'<label>Which character</label>'
+  +'<canvas id="pp" class="ppc"></canvas>'
+  +'<div class="m" id="ppl"></div>'
+  +'<div class="m"><a href="#" id="ppu">start the marking again</a>'
+  +'</div></div>':'')
+ +(isSwap?'<label>The character that replaces it</label>'
+  +'<input type="file" id="rf" accept="image/*" multiple>'
+  +'<div class="m">'+(NEW.refs.length?NEW.refs.length+' selected: '
+   +esc(NEW.refs.map(function(f){return f.name}).join(', '))
+   :'none yet - a clear picture of them, plain background is best')
+  +'</div>':'');
+ if(isAn)return analyseForm(anKind,m);
+ return'<div class="newp" data-newbg="1"><div class="newb">'
+ +'<h3>New run</h3><div class="m">The run starts as its own process, so this page keeps working while it goes.</div>'
+ +'<div class="row2">'
+  +'<div><label>What are you making</label>'
+   +'<select id="cat">'+CATS.map(function(c){
+     return '<option value="'+c[0]+'"'+(catOf(m)===c[0]?' selected':'')
+      +'>'+esc(c[1])+'</option>'}).join('')+'</select></div>'
+  +'<div><label>How you are starting</label>'
+   +'<select id="md">'+MODES.filter(function(x){return x[3]===catOf(m)})
+     .map(function(x){return '<option value="'+x[0]+'"'
+      +(x[0]===m?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')
+   +'</select></div></div>'
+ +'<div class="m" style="margin-top:6px">'
+ +esc((m==='describe'&&stillOnly)?'the studio draws it; nothing is animated'
+   :((MODES.filter(function(x){return x[0]===m})[0]||[])[2]||''))+'</div>'
+ +'<label>Project name</label><input type="text" id="nm" value="'
+ +esc(NEW.name)+'" placeholder="letters, digits, - and _">'
+ +(isSwap?pics:'')
+ +(needsLook?'<label>What the picture shows</label><textarea id="dc" placeholder="a supermassive black hole seen edge on, orange accretion disk, dust lanes, deep space behind">'
+  +esc(NEW.describe||'')+'</textarea>':'')
+ +((needsLook&&stillOnly)?'':
+   '<label>'+(isSwap?'Who is being replaced'
+    :(m==='image'||m==='describe'?'What should move':'Brief'))
+ +(m==='script'||m==='frames'?' (optional)':'')+'</label>'
+ +'<textarea id="bf" placeholder="'
+ +(isSwap?'replace the cat on the left with the dog in the reference'
+  :(m==='image'||m==='describe'?'slow push in, the lantern flickers'
+  :'A 15-second narrated short ...'))+'">'+esc(NEW.brief)+'</textarea>')
+ +(isVid?'<div class="hint">The clip\'s own motion, timing and framing '
+  +'are kept. Only the character changes.</div>':'')
+ +'<label>What you want out</label><select id="un">'
+ +stops.map(function(x){
+   return '<option value="'+x[0]+'"'+(NEW.until===x[0]?' selected':'')+'>'
+    +esc(x[1])+'</option>'}).join('')+'</select>'
+ +'<div class="hint">'+esc((stops.filter(function(x){
+    return x[0]===NEW.until})[0]||['','',''])[2])+'</div>'
+ +sizeBlock(stillOnly)
+ +'<label>Style</label><select id="sy"><option value="">(config default)</option>'+(NEW.styles||[]).map(function(x){return'<option'
+  +(NEW.style===x?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>'
+ +(needsScript?'<label>Shot list (JSON)</label><textarea id="sc" placeholder=\'{"shots": [{"id": "s01", "motion_prompt": "..."}]}\'>'
+  +esc(NEW.script||'')+'</textarea>':'')
+ +(isSwap?'':pics)
+ +(NEW.err?'<div class="newerr">'+esc(NEW.err)+'</div>':'')
+ +'<div class="row" style="margin-top:14px">'
+ +'<button class="ok" data-start="1"'+(NEW.busy?' disabled':'')+'>'
+ +(NEW.busy?'Starting\u2026':'Start the run')+'</button>'
+ +'<button data-newclose="1">Cancel</button></div></div></div>'}
+function renderCost(d){var c=d.cost;
+ if(!c)return empty('No GPU samples yet. Sampling starts with the run; if this stays empty, nvidia-smi is not available or gpu.enabled is off in config.yaml.');
+ var k=[['GPU busy',hms(c.busy),c.busy_pct+'% of the run',''],
+  ['GPU idle',hms(c.idle),'gates, LLM calls, ffmpeg, you',
+   c.busy_pct<60?' warn':''],
+  ['Run length',hms(c.wall),c.samples+' samples','']];
+ if(c.per_video_second!=null)k.push(['GPU s / video s',c.per_video_second,
+  'for '+c.video_seconds+'s of finished video','']);
+ if(c.cost!=null)k.push(['GPU cost','$'+c.cost.toFixed(2),
+  'at $'+c.rate+'/hour','']);
+ var kp='<div class="kpis">'+k.map(function(x){return'<div class="kpi'
+  +x[3]+'"><span>'+esc(x[0])+'</span><b>'+esc(String(x[1]))+'</b><span>'
+  +esc(x[2])+'</span></div>'}).join('')+'</div>';
+ var bars='';
+ if(c.stages&&c.stages.length){var mx=c.stages[0].seconds||1;
+  bars='<div class="ct">GPU seconds by stage</div><div class="bars">'
+   +c.stages.map(function(x){return'<div class="nm">'+esc(x.stage)
+    +'</div><div class="bx"><i style="width:'
+    +Math.max(2,Math.round(x.seconds/mx*100))+'%"></i></div>'
+    +'<div class="vv">'+hms(x.seconds)+'</div>'}).join('')+'</div>'}
+ var note='<div class="hint" style="margin-top:12px">'
+  +(c.live?'Sampling now. ':'Sampler not running. ')
+  +'Idle time is the GPU waiting on a human. It is the one number that gets worse with more users, not better.</div>';
+ return'<div class="card">'+kp+bars+note+'</div>'}
 function renderTimeline(d){var ev=d.events.slice().reverse();if(!ev.length)return empty('No events yet.');
  return ev.map(function(e){return'<div class="ev"><span class="m">'+clock(e.time)+'</span><span class="tag '+esc(e.kind)+'">'+esc(e.kind.replace('_',' '))+'</span><span><b>'+esc(e.stage||'')+'</b> '+esc(cut(e.text,300))+(e.frm?' <span class="m">(sent back from '+esc(e.frm)+')</span>':'')+'</span></div>'}).join('')}
 function renderConsole(d){return'<div class="con" id="con">'+esc((d.console||[]).join('\n'))+'</div>'}
 function renderTab(d,sel,tab){
- if(tab==='review')return sentMsg?('<div class="card"><div class="ct">'+esc(sentMsg)+'</div></div>'):renderReview(d);
+ // "Sent: waiting for the studio" is true for a moment and then it is
+ // not: once the studio is working again it has plainly taken the
+ // answer. Leaving it up replaced the whole Review tab - board, clip
+ // strip and all - for as long as the next clip took to generate.
+ if(sentMsg&&((d.state.current||{}).status||'')!=='waiting')sentMsg=null;
+ if(tab==='review')return sentMsg?('<div class="card"><div class="ct">'
+  +esc(sentMsg)+'</div></div>'+clipStrip(d)):renderReview(d);
  var M={output:renderOutput,master:renderMaster,feedback:renderFeedback};
+ if(tab==='cost')return renderCost(d);
  return M[tab]?M[tab](d,sel):(tab==='timeline'?renderTimeline(d):renderConsole(d))}
 /* ---------------- communication view ---------------- */
-var LANES=[{id:'you',n:'You',r:'review'},{id:'orch',n:'Orchestrator',r:'coordinator'},{id:'trend',n:'Trend',r:'agent 1'},{id:'plan',n:'Planner',r:'agent 2'},{id:'script',n:'Script',r:'agent 3'},{id:'cast',n:'Cast',r:'agent 4'},{id:'images',n:'Images',r:'agent 5'},{id:'clips',n:'Clips',r:'agent 6'},{id:'audio',n:'Audio',r:'agent 7'},{id:'master',n:'Master',r:'showrunner'},{id:'claude',n:'Claude API',r:'LLM'},{id:'comfy',n:'ComfyUI',r:'GPU'}];
-var LCOL={you:'#1D9E75',orch:'#888780',trend:'#7F77DD',plan:'#7F77DD',script:'#7F77DD',cast:'#7F77DD',images:'#7F77DD',clips:'#7F77DD',audio:'#7F77DD',master:'#D85A30',claude:'#378ADD',comfy:'#639922'};
+var LANES=[{id:'you',n:'You',r:'review'},{id:'orch',n:'Orchestrator',r:'coordinator'},{id:'trend',n:'Trend',r:'agent 1'},{id:'plan',n:'Planner',r:'agent 2'},{id:'script',n:'Script',r:'agent 3'},{id:'cast',n:'Cast',r:'agent 4'},{id:'images',n:'Images',r:'agent 5'},{id:'clips',n:'Clips',r:'agent 6'},{id:'finish',n:'Finish',r:'agent 7'},{id:'render',n:'Overlays',r:'agent 8'},{id:'audio',n:'Audio',r:'agent 9'},{id:'master',n:'Master',r:'showrunner'},{id:'claude',n:'Claude API',r:'LLM'},{id:'comfy',n:'ComfyUI',r:'GPU'}];
+var LCOL={you:'#1D9E75',orch:'#888780',trend:'#7F77DD',plan:'#7F77DD',script:'#7F77DD',cast:'#7F77DD',images:'#7F77DD',clips:'#7F77DD',finish:'#1D9E75',render:'#1D9E75',audio:'#7F77DD',master:'#D85A30',claude:'#378ADD',comfy:'#639922'};
 var CCOL={task:'#7F77DD',llm:'#378ADD',comfy:'#639922',out:'#AFA9EC',ok:'#1D9E75',you:'#EF9F27',master:'#D85A30',rewind:'#D85A30'};
 var CW=1340,RH=40,CTOP=8;
 var comm={llm:true,comfy:true,lane:'all',all:false,sel:null},commStick=true;
@@ -1009,7 +1636,8 @@ function toggleAlerts(on){
   if(window.Notification&&Notification.permission==='default')
    Notification.requestPermission()}}
 /* ---------------- page wiring ---------------- */
-var data=null,proj=null,sel=null,tab='review',el={},
+var resuming=null,resumeErr='';
+var data=null,lastSig=null,proj=null,sel=null,tab='review',el={},
     lastDefault=null,projManual=false;
 function curStage(){if(sel)return sel;var c=(data.state.current||{}).stage;if(c)return c;var ap=data.state.approved||{};for(var i=0;i<ST.length;i++)if(ST[i].id!=='final'&&!ap[ST[i].id])return ST[i].id;return'final'}
 function setHTML(e,h){if(e&&e._h!==h){e.innerHTML=h;e._h=h}}
@@ -1035,17 +1663,333 @@ function render(){if(!data)return;var s=curStage(),h=headline(data),c=data.state
 /* If the studio process has exited, its dashboard thread went with it.
    Say so and take the answer box away, rather than leaving a question on
    screen that nothing is listening to. */
-function offline(){
+var failN=0;
+function offline(hard){
+ // A single failed poll is not a stopped studio: the dashboard runs on
+ // a thread inside the busy process, so it drops requests while the GPU
+ // stages work. Only say 'stopped' after it keeps failing - and never
+ // touch the tab the person chose.
+ if(!hard&&++failN<3)return;
  el.chip.className='chip stopped';
  el.chip.textContent='Studio process has stopped';
  document.title='Agentic AI video studio';
  if(data&&data.pending){
   data=JSON.parse(JSON.stringify(data));data.pending=null;
   if(data.state&&data.state.current)data.state.current={status:'stopped'}}
- sentMsg=null;tab='review';render()}
-function load(){if(!proj)return;fetch(q('/api/project?name='+encodeURIComponent(proj))).then(function(r){return r.json()}).then(function(d){if(d.error)throw 0;data=d;render();alertPending(d);autoRead(d)}).catch(offline)}
-function send(text){var p=data&&data.pending;if(!p)return;fetch(q('/api/answer'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:proj,id:p.id,text:text})}).catch(function(){offline();throw 0}).then(function(r){if(!r.ok){alert('That question was already answered or closed - reloading.');load();return}else{sentMsg='Sent: waiting for the studio…';tab='review';render();setTimeout(load,700)}})}
-function onClick(e){var t=e.target.closest('[data-bub],[data-mic],[data-speak],[data-autosend],[data-ans],[data-send],[data-tab],[data-follow],[data-allfb],[data-stage],[data-view],[data-msg]');if(!t)return;
+ sentMsg=null;render()}
+/* What the page actually draws from. The poll runs every two seconds,
+   and rebuilding the board on every one of them destroys and recreates
+   every <image> element - which is the flicker when you pick an option,
+   and a redraw under your cursor the rest of the time. So compare a
+   signature of everything the view depends on, and redraw only when one
+   of those actually moved. Clicks call render() directly, so the UI
+   still answers immediately. */
+function sigOf(d){var c=d.state.current||{},n=function(o){return o?Object.keys(o).length:0};
+ return [c.stage,c.status,c.detail,d.pending&&d.pending.id,
+  JSON.stringify(d.state.approved||{}),
+  n(d.keyframes),n(d.clips),n(d.finished),n(d.composed),n(d.cast),
+  (d.final||[]).length,(d.previews||[]).length,(d.sheets||[]).length,
+  (d.events||[]).length,(d.console||[]).length,
+  Object.keys(d.candidates||{}).sort().map(function(k){
+   return k+':'+(d.candidates[k]||[]).length}).join(','),
+  Object.keys(d.takes||{}).sort().map(function(k){
+   return k+':'+(d.takes[k]||[]).length}).join(',')
+ ].join('|')}
+function load(){if(!proj)return;fetch(q('/api/project?name='+encodeURIComponent(proj))).then(function(r){return r.json()}).then(function(d){if(d.error)throw 0;failN=0;var sg=sigOf(d),same=(sg===lastSig);data=d;lastSig=sg;if(!same)render();alertPending(d);autoRead(d)}).catch(offline)}
+function post(id,text){return fetch(q('/api/answer'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:proj,id:id,text:text})}).catch(function(){offline(true);throw 0}).then(function(r){if(!r.ok){alert('That question was already answered or closed - reloading.');load();return}sentMsg='Sent: waiting for the studio\u2026';render();setTimeout(load,700)})}
+/* The page can be holding a question the studio has already closed - a
+   retake reopens the same gate with a new id, and so does every stage
+   boundary. Answering with the stale id used to be dropped in silence, so
+   check what is actually open first, and never answer a question the
+   person has not seen. */
+function send(text){var p=data&&data.pending;if(!p)return;
+ fetch(q('/api/project?name='+encodeURIComponent(proj)))
+  .then(function(r){return r.json()})
+  .then(function(d){if(d.error)throw 0;failN=0;var cur=d&&d.pending;
+   if(!cur){data=d;sentMsg=null;render();
+    alert('That question has already closed - showing where the studio is now.');return}
+   if(cur.id!==p.id){data=d;sentMsg=null;render();alertPending(d);
+    alert('The studio has moved on to a new question. It is on screen now - please answer that one.');return}
+   return post(cur.id,text)})
+  .catch(function(){offline(true)})}
+function redraw(){lastSig=null;render()}
+function newOpen(){NEW={mode:'topic',name:'',brief:'',style:'',script:'',describe:'',until:'audio',refs:[],motion:'',point:null,
+  files:[],styles:(NEW&&NEW.styles)||[],err:'',busy:false,
+  size:'',image_size:'',seconds:'',fps:'',adv:false,
+  report:null,log:'',note:'',verdict:'',ready:false,sending:false,
+  useFrames:false,dflt:(NEW&&NEW.dflt)||null};
+ fetch(q('/api/styles')).then(function(r){return r.json()})
+  .then(function(j){if(NEW){NEW.styles=j.styles||[];
+    NEW.dflt=j.defaults||null;paintNew()}})
+  .catch(function(){});paintNew()}
+function newRead(){if(!NEW)return;
+ var g=function(id){var e=document.getElementById(id);return e?e.value:''};
+ NEW.name=g('nm');NEW.brief=g('bf');NEW.style=g('sy');
+ if(document.getElementById('md'))NEW.mode=g('md')||NEW.mode;
+ if(document.getElementById('sc'))NEW.script=g('sc');
+ if(document.getElementById('dc'))NEW.describe=g('dc');
+ if(document.getElementById('un'))NEW.until=g('un');
+ if(document.getElementById('sz'))NEW.size=g('sz');
+ if(document.getElementById('is'))NEW.image_size=g('is');
+ if(document.getElementById('se'))NEW.seconds=g('se');
+ if(document.getElementById('fp'))NEW.fps=g('fp');
+}
+/* Which character to replace, chosen by clicking it.
+   The mask is not forgiving: the centre of the frame is as likely to
+   land on a coat, a prop or the floor as on the subject, and a swap
+   aimed at the wrong thing costs ten minutes to discover. So the first
+   frame is drawn here and the click is the answer. */
+function pointPicker(){
+ // Reading the <input> would fail: every repaint builds a new one and
+ // its FileList is gone. The clip is already in NEW.files as a data
+ // URL, which survives.
+ var up=NEW.files&&NEW.files[0];
+ if(!up||!up.data)return;
+ var cv=document.getElementById('pp');if(!cv)return;
+ var v=document.createElement('video');
+ v.preload='auto';v.muted=true;v.playsInline=true;
+ v.src=up.data;
+ v.onloadeddata=function(){
+  try{v.currentTime=0.04}catch(e){drawPP(v,cv)}};
+ v.onseeked=function(){drawPP(v,cv)};
+ v.onerror=function(){cv.parentNode.style.display='none'};
+ // Click the character, as many times as it takes. One point lets the
+ // segmenter decide which part of the animal you meant - which is how
+ // a swap comes back as a new head on the old body. Shift-click (or
+ // right-click) marks something that is NOT the character.
+ var add=function(e,neg){
+  e.preventDefault();
+  var r=cv.getBoundingClientRect(),
+      x=Math.round((e.clientX-r.left)/r.width*1000)/1000,
+      y=Math.round((e.clientY-r.top)/r.height*1000)/1000,
+      key=neg?'avoid':'point';
+  NEW[key]=(NEW[key]||[]).concat([x,y]);
+  drawPP(v,cv); paintPointLabel()};
+ cv.onclick=function(e){add(e,e.shiftKey||e.altKey)};
+ cv.oncontextmenu=function(e){add(e,true)};
+ var un=document.getElementById('ppu');
+ if(un)un.onclick=function(e){
+  e.preventDefault();
+  NEW.point=null;NEW.avoid=null;drawPP(v,cv);paintPointLabel()}}
+function drawPP(v,cv){
+ var w=v.videoWidth,h=v.videoHeight;if(!w)return;
+ cv.width=240;cv.height=Math.round(240*h/w);
+ var g=cv.getContext('2d');
+ g.drawImage(v,0,0,cv.width,cv.height);
+ cv.parentNode.style.display='';
+ var mark=function(list,col,cross){
+  for(var i=0;i+1<(list||[]).length;i+=2){
+   var x=list[i]*cv.width,y=list[i+1]*cv.height;
+   g.strokeStyle=col;g.lineWidth=2;
+   g.beginPath();g.arc(x,y,8,0,7);g.stroke();
+   g.beginPath();
+   if(cross){g.moveTo(x-6,y-6);g.lineTo(x+6,y+6);
+             g.moveTo(x+6,y-6);g.lineTo(x-6,y+6)}
+   else{g.moveTo(x-13,y);g.lineTo(x+13,y);
+        g.moveTo(x,y-13);g.lineTo(x,y+13)}
+   g.stroke()}};
+ mark(NEW.point,'#33dd88',false);
+ mark(NEW.avoid,'#ff6b6b',true)}
+function paintPointLabel(){
+ var el=document.getElementById('ppl');if(!el)return;
+ var np=(NEW.point||[]).length/2,na=(NEW.avoid||[]).length/2;
+ if(!np&&!na){
+  el.textContent='click the character to replace - head AND body, '
+   +'since one point often swaps only the head. Shift-click anything '
+   +'that is not the character.';
+  return}
+ el.textContent=np+' point'+(np===1?'':'s')+' on the character'
+  +(na?', '+na+' marked as not it':'')
+  +(np===1?' - one point often swaps only the head':'')}
+
+/* Two upload slots now: the picture to change, and who replaces the
+   subject in it. Same reader, different destination. */
+function pickFiles(id,into){
+ var f=document.getElementById(id);
+ if(!f)return;
+ f.onchange=function(){var list=[].slice.call(f.files),out=[],left=list.length;
+  if(!left)return;
+  var done=function(){if(--left===0){newRead();NEW[into]=out.filter(Boolean);
+    if(into==='files'){NEW.point=null;NEW.avoid=null}
+    paintNew()}};
+  list.forEach(function(file,i){var rd=new FileReader();
+   rd.onload=function(){out[i]={name:file.name,data:String(rd.result)};done()};
+   rd.onerror=done;
+   rd.readAsDataURL(file)})}}
+function paintNew(){document.getElementById('modal').innerHTML=renderNew();
+ var cat=document.getElementById('cat');
+ if(cat)cat.onchange=function(){
+  // Switching category lands on that category's first mode, so the
+  // second dropdown is never showing something the first rules out.
+  newRead();
+  NEW.mode=MODES.filter(function(x){return x[3]===cat.value})[0][0];
+  NEW.err='';paintNew()};
+ var md=document.getElementById('md');
+ if(md)md.onchange=function(){newRead();NEW.mode=md.value;NEW.err='';
+  paintNew()};
+ // Choosing a style adds two outcomes to the list below it, so the
+ // form has to redraw rather than wait for the next repaint.
+ var sy=document.getElementById('sy');
+ if(sy)sy.onchange=function(){newRead();paintNew()};
+ pickFiles('fs','files'); pickFiles('rf','refs');
+ pointPicker(); paintPointLabel()}
+/* Reading a reference, rather than starting a run. */
+/* The permission gate. Reading a reference changes nothing; building
+   a project from it does, so it takes a deliberate press. */
+function proposeStart(){
+ var cb=document.getElementById('uf');
+ NEW.useFrames=!!(cb&&cb.checked);
+ NEW.sending=true;NEW.log='';paintNew();
+ fetch(q('/api/propose'),{method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:NEW.name,use_frames:NEW.useFrames})})
+ .then(function(r){return r.json()})
+ .then(function(j){
+   if(j.error){NEW.sending=false;NEW.err=j.error;return paintNew()}
+   verdictPoll(NEW.name,0)})
+ .catch(function(){NEW.sending=false;
+   NEW.err='could not reach the studio';paintNew()})}
+function verdictPoll(name,n){
+ if(!NEW)return;
+ fetch(q('/api/verdict?name='+encodeURIComponent(name)))
+ .then(function(r){return r.json()})
+ .then(function(j){
+   if(!NEW)return;
+   if(j.done){NEW.sending=false;NEW.verdict=j.verdict;
+     NEW.ready=!!j.ready;NEW.at=(j.decision||{}).start_stage||'';
+     return paintNew()}
+   NEW.log=j.log||'';paintNew();
+   if(n>120){NEW.sending=false;
+     NEW.err='the showrunner is taking a long time - see '
+      +name+'/propose.log';return paintNew()}
+   setTimeout(function(){verdictPoll(name,n+1)},5000)})
+ .catch(function(){setTimeout(function(){verdictPoll(name,n+1)},5000)})}
+
+/* Start a project that is already on disk: the showrunner's "go", or a
+   run that stopped at a stage limit. Same endpoint either way, since
+   studio.main resume works out where it left off by itself. */
+function startExisting(name,after){
+ fetch(q('/api/start'),{method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:name})})
+ .then(function(r){return r.json()})
+ .then(function(j){
+   if(j.error)return after(j.error+(j.log?'\n\n'+j.log:''));
+   after(null,j)})
+ .catch(function(){after('could not reach the studio')})}
+function verdictGo(){
+ if(!NEW||NEW.starting)return;
+ NEW.starting=true;NEW.err='';paintNew();
+ var name=NEW.name;
+ startExisting(name,function(err){
+  if(err){if(NEW){NEW.starting=false;NEW.err=err;paintNew()}return}
+  // It is running now, so the board is the place to watch it.
+  NEW=null;paintNew();
+  projManual=true;proj=name;lastSig=null;
+  setTimeout(function(){load()},900)})}
+function analyseStart(){
+ newRead();
+ var kind=(NEW.mode==='promptvid')?'video':'image';
+ if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(NEW.name)){
+  NEW.err='The name may use letters, digits, - and _ only.';
+  return paintNew()}
+ if(!NEW.files.length){
+  NEW.err='Choose a '+(kind==='video'?'video':'picture')+'.';
+  return paintNew()}
+ NEW.busy=true;NEW.err='';NEW.note='uploading ...';paintNew();
+ fetch(q('/api/analyse'),{method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:NEW.name,kind:kind,about:NEW.brief,
+   files:NEW.files})})
+ .then(function(r){return r.json()})
+ .then(function(j){
+   if(j.error){NEW.busy=false;NEW.err=j.error;return paintNew()}
+   NEW.note='reading it - a minute or two';paintNew();
+   analysePoll(j.project,0)})
+ .catch(function(){NEW.busy=false;
+   NEW.err='could not reach the studio';paintNew()})}
+function analysePoll(name,n){
+ if(!NEW||NEW.mode.indexOf('prompt')!==0)return;
+ fetch(q('/api/analysis?name='+encodeURIComponent(name)))
+ .then(function(r){return r.json()})
+ .then(function(j){
+   if(!NEW)return;
+   if(j.done){NEW.busy=false;NEW.report=j.report;return paintNew()}
+   NEW.log=j.log||'';paintNew();
+   if(n>240){NEW.busy=false;
+     NEW.err='it is taking longer than twenty minutes - see '
+      +name+'/analyse.log';return paintNew()}
+   setTimeout(function(){analysePoll(name,n+1)},5000)})
+ .catch(function(){setTimeout(function(){analysePoll(name,n+1)},5000)})}
+
+function newStart(){newRead();NEW.err='';
+ if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(NEW.name)){
+  NEW.err='The name may use letters, digits, - and _ only.';return paintNew()}
+ if(NEW.mode==='topic'&&!NEW.brief.trim()){
+  NEW.err='A topic needs a brief.';return paintNew()}
+ if((NEW.mode==='script'||NEW.mode==='frames')&&!NEW.script.trim()){
+  NEW.err='Paste the shot list.';return paintNew()}
+ if(NEW.mode==='describe'&&!NEW.describe.trim()){
+  NEW.err='Describe the picture you want drawn.';return paintNew()}
+ if(NEW.mode!=='topic'&&NEW.mode!=='script'&&NEW.mode!=='describe'
+    &&!NEW.files.length){
+  NEW.err='Choose at least one picture.';return paintNew()}
+ if(NEW.mode==='swap'||NEW.mode==='swapvid'){
+  if(!NEW.refs.length){
+   NEW.err='Add a picture of the character that replaces it.';
+   return paintNew()}
+  if(!NEW.brief.trim()){
+   NEW.err='Say who is being replaced.';return paintNew()}}
+ if(NEW.mode==='image'&&!NEW.brief.trim()){
+  NEW.err='Say what should move.';return paintNew()}
+ if(NEW.mode==='describe'&&NEW.until!=='images'&&!NEW.brief.trim()){
+  NEW.err='Say what should move, or set Stop after to pictures only.';
+  return paintNew()}
+ NEW.busy=true;paintNew();
+ fetch(q('/api/new'),{method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:NEW.name,mode:NEW.mode,brief:NEW.brief,
+   style:NEW.style,script:NEW.script,describe:NEW.describe,
+   until:NEW.until,files:NEW.files,refs:NEW.refs,
+   point:NEW.point,avoid:NEW.avoid,
+   size:NEW.size,image_size:NEW.image_size,
+   seconds:NEW.seconds,fps:NEW.fps})})
+  .then(function(r){return r.json().then(function(j){return[r.ok,j]})})
+  .then(function(x){if(!x[0]){NEW.busy=false;
+    NEW.err=((x[1]&&x[1].error)||'could not start the run')
+     +((x[1]&&x[1].log)?'\n\n'+x[1].log:'');return paintNew()}
+   var nm=x[1].project;NEW=null;paintNew();
+   projManual=true;proj=nm;lastSig=null;
+   setTimeout(function(){load()},900)})
+  .catch(function(){NEW.busy=false;
+   NEW.err='the dashboard could not be reached';paintNew()})}
+function onClick(e){var t=e.target.closest('[data-go],[data-resume],[data-propose],[data-copy],[data-adv],[data-newopen],[data-newclose],[data-mode],[data-start],[data-bub],[data-mic],[data-speak],[data-autosend],[data-ans],[data-send],[data-tab],[data-follow],[data-allfb],[data-stage],[data-view],[data-msg]');if(!t)return;
+ if(t.dataset.newopen!==undefined){newOpen();return}
+ if(t.dataset.newclose!==undefined){NEW=null;paintNew();return}
+ if(t.dataset.adv!==undefined){e.preventDefault();newRead();NEW.adv=true;
+  paintNew();return}
+ if(t.dataset.mode!==undefined){newRead();NEW.mode=t.dataset.mode;
+  NEW.err='';paintNew();return}
+ if(t.dataset.start!==undefined){
+  if(NEW&&NEW.mode&&NEW.mode.indexOf('prompt')===0)analyseStart();
+  else newStart();
+  return}
+ if(t.dataset.propose!==undefined){proposeStart();return}
+ if(t.dataset.go!==undefined){verdictGo();return}
+ if(t.dataset.resume!==undefined){
+  var rn=t.dataset.resume;
+  if(resuming)return;
+  resuming=rn;resumeErr='';render();
+  startExisting(rn,function(err){
+   resuming=null;resumeErr=err||'';lastSig=null;
+   if(err)render();else setTimeout(function(){load()},900)});
+  return}
+ if(t.dataset.copy!==undefined){
+  var txt=decodeURIComponent(t.dataset.copy);
+  if(navigator.clipboard)navigator.clipboard.writeText(txt);
+  t.textContent='Copied';
+  setTimeout(function(){t.textContent='Copy'},1200);
+  return}
  if(t.dataset.bub!==undefined){var b=String(t.dataset.bub).split(':');
   if(b.length===1){                       // a subject: open or close it
    bubOpen=(bubOpen===b[0]?null:b[0]);bubPick=null;bubManual=true}
@@ -1082,10 +2026,10 @@ function init(){initVoice();['flow','head','tabs','body','chip','meta','proj','m
   lastDefault=r.default;
   var want=urlWant||((moved&&!projManual)?r.default:(proj||r.default));
   if(want)el.proj.value=want;
-  if(el.proj.value!==proj){proj=el.proj.value;sel=null;bubOpen=null;bubPick=null;bubManual=false}
+  if(el.proj.value!==proj){proj=el.proj.value;sel=null;bubOpen=null;bubPick=null;bubManual=false;lastSig=null}
   load()})};
  el.proj.onchange=function(){projManual=true;proj=el.proj.value;sel=null;
-  bubOpen=null;bubPick=null;bubManual=false;load()};
+  bubOpen=null;bubPick=null;bubManual=false;lastSig=null;load()};
  var al=document.getElementById('vAlert');
  if(al){try{al.checked=localStorage.getItem('studioAlerts')==='1'}catch(e){}
   AL.want=al.checked;
