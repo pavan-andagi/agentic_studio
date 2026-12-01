@@ -14,6 +14,41 @@ STAGES = ["trend", "plan", "script", "cast", "images", "clips",
 WEB = {"project": None}      # set when the dashboard is on
 ACTIVE = {"project": None}   # the project being run (for event hooks)
 
+# Unattended runs, for jobs nobody is sitting in front of.
+#
+# Two kinds of question live in this file and they need different
+# answers. A review gate asks "is this good?", and approving it moves
+# the run on. A choice gate asks "which of these five?", and its caller
+# loops until it gets a number - approving one does nothing at all, so
+# an unattended run that answered "approve" there would spin until
+# something killed it, on a GPU that bills by the second.
+#
+# So a choice gate declares its own default at the call site, which is
+# the only place that knows what a sensible choice is. Any that has not
+# declared one raises instead of hanging: a job that fails in ten
+# seconds is recoverable, a job that hangs all night is not.
+AUTO = {"on": False, "seen": {}}
+MAX_AUTO = 6
+
+
+class Stuck(RuntimeError):
+    """An unattended run kept being asked the same question."""
+
+
+def set_auto(on=True):
+    AUTO["on"] = bool(on)
+    AUTO["seen"] = {}
+
+
+def _auto(title, auto):
+    n = AUTO["seen"].get(title, 0) + 1
+    AUTO["seen"][title] = n
+    if n > MAX_AUTO:
+        raise Stuck(
+            f"unattended run stuck at {title!r}: answered it {n} times and "
+            f"the stage kept asking. That gate needs an auto= default.")
+    return ("pick", str(auto)) if auto is not None else ("approve", None)
+
 
 def bind(project):
     ACTIVE["project"] = project
@@ -37,8 +72,11 @@ def enable_web(project):
         (project.dir / f).unlink(missing_ok=True)
 
 
-def ask(title, summary, artifact=None, options="", kind="gate", prompt="> "):
+def ask(title, summary, artifact=None, options="", kind="gate", prompt="> ",
+        auto=""):
     """One answer from the terminal OR the dashboard, whichever comes first."""
+    if AUTO["on"]:
+        return auto
     p = WEB["project"]
     if p is None:
         return input(prompt).strip()
@@ -96,9 +134,15 @@ def banner(title):
     print("\n" + "=" * 70 + f"\n  {title}\n" + "=" * 70)
 
 
-def gate(title, summary, artifact=None, extra_options=None):
+def gate(title, summary, artifact=None, extra_options=None, auto=None):
     """Ask the human. Returns (action, text): approve | revise | edited |
-    quit | pick (free text such as a number, path, 'm', 'b')."""
+    quit | pick (free text such as a number, path, 'm', 'b').
+
+    auto: what this gate means by "no human available". A choice gate
+    passes the option to take (usually "1"); a plain approval gate
+    leaves it None."""
+    if AUTO["on"]:
+        return _auto(title, auto)
     banner(f"APPROVAL NEEDED: {title}")
     print(summary)
     if artifact:
@@ -133,6 +177,8 @@ def review_gate(title, summary, artifact=None):
     """Stage review: the human looks at the output and gives feedback.
     Returns ("approve", None) | ("feedback", text) | ("edited", None) |
     ("quit", None)."""
+    if AUTO["on"]:
+        return _auto(title, None)
     banner(f"YOUR REVIEW: {title}")
     print(summary)
     if artifact:

@@ -16,6 +16,7 @@ from . import dashboard, entry, gpumon, style
 from .agents import (audio, cast, clips, finish, images, master, planner,
                      render, script, trend)
 from .agents.base import Ctx
+from . import approval
 from .approval import STAGES, Project, ask, banner, bind, enable_web, review_gate
 from .comfy import Comfy
 from .llm import LLM
@@ -213,6 +214,11 @@ def main():
     ap.add_argument("--style",
                     help="a style profile from config.yaml styles:")
     ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--unattended", action="store_true",
+                    help="answer every gate without a human: reviews are "
+                         "approved and choices take their default. For jobs "
+                         "nobody is watching. A gate with no default raises "
+                         "rather than waiting forever")
     ap.add_argument("--no-dashboard", action="store_true",
                     help="do not serve a dashboard from this process "
                     "(used when a standalone dashboard spawned it)")
@@ -339,6 +345,9 @@ def main():
         gpumon.start(p.dir, gcfg.get("every_seconds", 5))
         print(f"[gpu] sampling every {gcfg.get('every_seconds', 5)}s "
               f"-> {p.dir / 'gpu.csv'}")
+    if args.unattended:
+        approval.set_auto(True)
+        print("[run] unattended: gates answer themselves")
     serve = dcfg.get("enabled", True) and not args.no_dashboard
     # The gate files are how the browser answers, so they are written
     # whether or not THIS process is the one serving the page.

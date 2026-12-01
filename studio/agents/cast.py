@@ -222,7 +222,8 @@ def run(ctx, feedback=None, items=None):
                    if sheet_view else ""),
                 sheet,
                 f"Type 1-{len(cands)} to pick, t for new options, r to change "
-                f"the description, or a path to your own picture of {name}.")
+                f"the description, or a path to your own picture of {name}.",
+                auto="1")
             if action == "pick" and val.isdigit() and 1 <= int(val) <= len(cands):
                 src = cands[int(val) - 1]
             elif action == "pick" and val.lower() == "t":

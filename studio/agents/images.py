@@ -335,7 +335,11 @@ def run(ctx, feedback=None, items=None):
                 + (f"Cast references used: {', '.join(who)}\n" if who else "")
                 + f"Options: {sheet}", sheet,
                 f"Type 1-{len(cands)} to pick, t for new options (same prompt),"
-                f" or a path to your own image.")
+                f" or a path to your own image.",
+                # Unattended: take the first candidate. They come from one
+                # prompt and differ only by seed, so there is no "best" to
+                # reason about without eyes on them.
+                auto="1")
             if action == "pick" and val.isdigit() and 1 <= int(val) <= len(cands):
                 src = cands[int(val) - 1]
                 p.event("images", "human_pick", f"{key}: picked option #{val}")
