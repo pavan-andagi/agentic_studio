@@ -67,6 +67,43 @@ insert into public.settings (id) values (1) on conflict do nothing;
 alter table public.jobs enable row level security;
 alter table public.settings enable row level security;
 
+-- Grants first, policies after. A policy says which rows a role may
+-- touch; a grant says whether it may reach the table at all, and
+-- Postgres checks the grant first. A policy with no grant behind it
+-- denies everything, with a message that blames the wrong thing.
+grant usage on schema public to anon, service_role;
+grant select, insert, update, delete on public.jobs to service_role;
+grant select, update on public.settings to service_role;
+-- Column by column, not the whole table. A column-level revoke cannot
+-- subtract from a table-wide grant - Postgres keeps the two privilege
+-- sets apart - so the only way to withhold a column is never to grant
+-- it. Withheld here: error_detail (commands and paths from the pod),
+-- access_code, and the claim bookkeeping.
+grant select (id, created_at, kind, prompt, character, status,
+              result_path, result_text, error, owner)
+  on public.jobs to anon;
+grant insert on public.jobs to anon;
+
+-- Checking the submitted code needs a reading of the settings table,
+-- and a policy expression runs as the role doing the insert - which
+-- is anon, which must not be able to read that table. So the lookup
+-- goes in a security-definer function: it runs as its owner, and anon
+-- only ever learns true or false. The code is never sent to a
+-- browser, which was the reason for keeping it in a table.
+create or replace function public.code_ok(code text)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.settings s
+     where s.id = 1 and s.accepting and s.access_code = code);
+$$;
+revoke all on function public.code_ok(text) from public;
+grant execute on function public.code_ok(text) to anon, service_role;
+
 -- Anyone holding the anon key may queue work - but only queued work,
 -- only unclaimed, only with the current code, and only while the
 -- switch is on. They cannot set a status, a result or a claim.
@@ -77,9 +114,7 @@ create policy submit on public.jobs
     status = 'queued'
     and claimed_by is null and claimed_at is null
     and result_path is null and result_text is null and error is null
-    and exists (select 1 from public.settings s
-                where s.id = 1 and s.accepting
-                  and s.access_code = jobs.access_code)
+    and public.code_ok(access_code)
   );
 
 -- You may read a row if you can name its owner token. Guessing one is
@@ -94,8 +129,8 @@ create policy mine on public.jobs
 -- possible. Only the service key, which lives on the pod, can change
 -- a row - and it bypasses all of this by design.
 
--- The one column a reader must not have, even on their own row.
-revoke select (error_detail) on public.jobs from anon;
+-- error_detail is withheld by the column list in the grant above, not
+-- by a revoke here - see the note on it.
 
 -- Nobody reads the settings table from the browser. The insert policy
 -- above checks it server-side, which is the whole point: the code is
