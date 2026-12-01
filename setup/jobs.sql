@@ -197,9 +197,10 @@ create policy put_upload on storage.objects
   for insert to anon
   with check (bucket_id = 'uploads');
 
--- Finished pictures are readable by anyone holding the link, which is
--- what "public bucket" means. Only the pod can write them.
+-- No read policy on results, deliberately. A public bucket already
+-- serves its files at /object/public/<bucket>/<path> with no auth and
+-- no policy involved, which is how the site shows them. Adding a
+-- SELECT policy on top would grant something else entirely: the right
+-- to LIST the bucket, so anyone could enumerate every picture anyone
+-- had ever made. Supabase warns about exactly this.
 drop policy if exists read_result on storage.objects;
-create policy read_result on storage.objects
-  for select to anon
-  using (bucket_id = 'results');
