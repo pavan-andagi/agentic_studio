@@ -34,9 +34,15 @@ def run(ctx, feedback=None, items=None):
             f"     {t['summary']}\n     why now: {t['why_now']}"
             + (f"\n     risks: {'; '.join(t['risks'])}" if t.get("risks")
                else "") for i, t in enumerate(data["trends"], 1))
+        # Unattended: the one the model rated highest. Unlike a sheet of
+        # keyframes, these carry their own score, so there is something
+        # better to do than take the first.
+        best = 1 + max(range(n),
+                       key=lambda i: data["trends"][i].get("fit_score", 0))
         while True:
             action, val = gate("Trend Identifier - choose", lines, path,
-                               f"Type 1-{n} to choose a trend.")
+                               f"Type 1-{n} to choose a trend.",
+                               auto=str(best))
             if action == "pick" and val.isdigit() and 1 <= int(val) <= n:
                 chosen = data["trends"][int(val) - 1]
                 p.write_json("1_trend_chosen.json", chosen)
